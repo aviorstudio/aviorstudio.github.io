@@ -53,7 +53,7 @@ jobs:
     - name: Upload artifacts
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
-        name: tested-redirect-${{ github.sha }}
+        name: tested-site-${{ github.sha }}
         path: .artifacts/dist/
         if-no-files-found: error
         retention-days: 7

@@ -1,44 +1,25 @@
-"""Validate the existing public redirect and optionally stage its static artifact."""
-from html.parser import HTMLParser
+"""Validate the published studio pages and stage them for existing build checks."""
 from pathlib import Path
-import re
 import shutil
 import sys
-from urllib.parse import urlsplit
-
-class Redirect(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.canonical = []
-        self.refresh = []
-        self.in_script = False
-        self.scripts = []
-    def handle_starttag(self, tag, attrs):
-        values = dict(attrs)
-        if tag == "link" and values.get("rel") == "canonical":
-            self.canonical.append(values.get("href"))
-        if tag == "meta" and values.get("http-equiv", "").lower() == "refresh":
-            self.refresh.append(values.get("content", ""))
-        if tag == "script":
-            self.in_script = True
-    def handle_endtag(self, tag):
-        if tag == "script":
-            self.in_script = False
-    def handle_data(self, data):
-        if self.in_script:
-            self.scripts.append(data)
 
 root = Path(__file__).resolve().parents[1]
-parser = Redirect()
-parser.feed((root / "index.html").read_text())
-target = "https://www.avior.studio/"
-assert urlsplit(target).scheme == "https"
-assert parser.canonical in ([target], [target.rstrip("/")]), "canonical redirect target changed"
-assert len(parser.refresh) == 1 and re.fullmatch(r"0;\s*url=" + re.escape(target), parser.refresh[0]), "refresh must immediately use the canonical destination"
-assert len(parser.scripts) == 1 and re.fullmatch(r"\s*location\.replace\([\"']" + re.escape(target) + r"[\"']\);?\s*", parser.scripts[0]), "script redirect must use the canonical destination"
+site = root / "docs"
+pages = {
+    "index.html": "Avior Studio",
+    "games/index.html": 'href="/fieldsofrevik/"',
+    "devtools/index.html": "Avior Studio",
+    "identity/index.html": "Avior Studio",
+    "fieldsofrevik/index.html": "Fields of Revik",
+}
+assert (site / ".nojekyll").is_file(), "static assets require .nojekyll"
+for page, text in pages.items():
+    assert text in (site / page).read_text(encoding="utf-8"), f"missing {text!r} in {page}"
+
 assert sys.argv[1:] in ([], ["--build"]), "usage: check.py [--build]"
 if sys.argv[1:]:
     output = root / ".artifacts/dist"
-    output.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(root / "index.html", output / "index.html")
-print("Canonical, refresh and script redirect targets agree")
+    if output.exists():
+        shutil.rmtree(output)
+    shutil.copytree(site, output)
+print("Validated the studio pages and Fields of Revik")
