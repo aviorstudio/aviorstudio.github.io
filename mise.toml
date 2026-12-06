@@ -1,31 +1,50 @@
 [tools]
-"python" = "3.13.11"
-"actionlint" = "1.7.12"
+python = "3.13.11"
+actionlint = "1.7.12"
+shellcheck = "0.11.0"
+"github:nicodes/akros" = "0.0.16"
+gh = "2.83.0"
+gitleaks = "8.30.1"
 
 [env]
-TOOLS_ROOT = "{{ get_env(name='TOOLS_ROOT', default=config_root ~ '/.ci-tools') }}"
-GOTOOLCHAIN = "local"
 PYTHONDONTWRITEBYTECODE = "1"
 
-[tasks."lint"]
-run = ["python3 scripts/check.py", "actionlint"]
+[settings.task]
+run_auto_install = false
 
-[tasks."build"]
-run = "python3 \"$TOOLS_ROOT/helpers/verification.py\" build --name build --artifact .artifacts/dist -- mise run _build"
+[tasks.help]
+description = "List redirect validation tasks"
+run = "printf '%s\n' 'mise run setup' 'mise run check' 'mise run lint' 'mise run build' 'mise run test' 'mise run clean'"
 
-[tasks."_build"]
-run = ["python3 scripts/check.py --build"]
-hide = true
+[tasks.setup]
+description = "Install and verify the locked SDKs"
+run = ["mise install --locked", "mise exec -- akros --fetch"]
 
-[tasks."_check-stages"]
-run = [{"task" = "lint"}, {"task" = "build"}]
-hide = true
+[tasks.lint]
+description = "Validate the fixed redirect targets and workflow policy"
+run = ["python3 -I -B tests/redirects.py", "actionlint", "akros check"]
 
-[tasks."check"]
-run = [{"task" = "lint"}, {"task" = "build"}]
+[tasks.build]
+description = "Stage the validated GitHub Pages files"
+run = ["akros clean .artifacts/dist", "python3 -I -B tests/redirects.py --build"]
 
-[tasks."clean"]
-run = "python3 \"$TOOLS_ROOT/helpers/clean.py\" --path .artifacts/build --path .artifacts/venv --path target"
+[tasks.test]
+description = "Run the redirect contract checks"
+depends = ["test:lint", "test:security"]
+run = "python3 -I -B tests/redirects.py"
 
-[tasks."test"]
-run = "python3 scripts/check.py"
+[tasks.check]
+description = "Build and validate the studio redirects"
+run = "mise run build && mise run test && diff -r -- docs .artifacts/dist"
+
+[tasks.clean]
+description = "Remove generated validation files"
+run = "akros clean .artifacts/dist .artifacts/build .artifacts/venv target"
+
+[tasks."test:lint"]
+description = "Check the redirect source and workflow policy"
+depends = ["lint"]
+
+[tasks."test:security"]
+description = "Scan authored Pages source"
+run = "gitleaks dir --redact --no-banner --max-target-megabytes=4 ."
