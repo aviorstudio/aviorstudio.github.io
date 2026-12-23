@@ -2,7 +2,6 @@
 python = "3.13.11"
 actionlint = "1.7.12"
 shellcheck = "0.11.0"
-"github:nicodes/akros" = "0.8.0"
 gh = "2.83.0"
 gitleaks = "8.30.1"
 
